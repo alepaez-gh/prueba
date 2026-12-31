@@ -9,6 +9,7 @@ Colección de ejemplos genéricos para MikroTik con tres enlaces WAN y una LAN. 
 | [balanceo-tres-wan.rsc](balanceo-tres-wan.rsc) | Distribuye conexiones nuevas entre tres WAN mediante clasificación por pares de direcciones. Define tres tablas marcadas con una ruta preferida y dos alternativas por tabla. |
 | [monitoreo-failover.rsc](monitoreo-failover.rsc) | Comprueba alcance ICMP fuera de los gateways. Cada monitor tiene una ruta de sonda fijada a su WAN y una ruta blackhole de seguridad. Deshabilita y restaura las rutas con comentarios correspondientes a esa WAN. |
 | [inventario-clientes.rsc](inventario-clientes.rsc) | Consulta concesiones DHCP en estado bound y cruza MAC con la tabla de hosts del bridge para mostrar IP, hostname, puerto y MAC. Es de solo lectura. |
+| [monitoreo-consumo.rsc](monitoreo-consumo.rsc) | Crea colas por cliente DHCP, toma muestras cada minuto y registra alertas por velocidad sostenida. |
 | [historial-dhcp.rsc](historial-dhcp.rsc) | Añade un registro DHCP rotativo de 1500 eventos en RAM. Sirve para revisar asignaciones y liberaciones sin escribir continuamente en la memoria flash. |
 
 ## Requisitos y precauciones
@@ -61,7 +62,21 @@ Para el historial, importar `historial-dhcp.rsc`. Revisar `/log print where topi
 
 Para verificar consumo por cliente hacen falta contadores por dirección IP o un sistema de telemetría agregado; el DHCP por sí solo no mide tráfico. Evitar publicar IP, MAC y datos personales en GitHub.
 
-## 4. Reversión
+## 4. Medición de consumo y alerta de velocidad
+
+1. Revisar que no haya Simple Queues que se superpongan con las IP de clientes y que FastTrack no omita el tráfico a medir.
+2. Importar `monitoreo-consumo.rsc` en Safe Mode. La tarea programada queda deshabilitada.
+3. Ejecutar `/system script run LAB-TRAFFIC-SYNC` y revisar las colas por cliente. El ejemplo utiliza un techo de 1 Gbps por dirección para activar los contadores; adaptarlo a la capacidad física. No se aplica un límite de 100 Mbps.
+4. Generar tráfico normal desde un cliente y verificar que los contadores aumenten en `/queue simple print stats where comment~"LAB-TRAFFIC-"`. WinBox > Queues > Simple Queues muestra Rate, Bytes y paquetes.
+5. Ejecutar una sola vez `/system script run LAB-TRAFFIC-ALERT` para inicializar la medición. Habilitar la tarea con `/system scheduler enable [find where name="LAB-TRAFFIC-MONITOR"]`. Confirmar aumento de Run Count y ausencia de errores de script.
+6. El monitor calcula subida + bajada a partir de la variación de contadores de bytes. Un minuto supera 100 Mbps si transfiere más de 750.000.000 bytes. Cinco muestras consecutivas generan una alerta en Log. El contador de muestras vuelve a cero al bajar el tráfico; no repite alertas continuamente durante el mismo episodio.
+7. Las colas se incorporan para concesiones DHCP activas y se deshabilitan cuando dejan de estar activas. Una IP reasignada, una MAC aleatoria o intervalos de ejecución irregulares pueden afectar la atribución. Los contadores se reinician al reiniciar o modificarse ciertas colas; para históricos duraderos utilizar un colector externo.
+8. Si se desea Telegram, crear un bot con BotFather y un chat autorizado, configurar el envío HTTPS local y probar certificados antes de habilitarlo. La función opcional puede leer la variable global LABAlertText; no incluir tokens, ID de chat, direcciones ni datos reales de clientes en el repositorio. El ejemplo por sí solo registra alertas localmente: **no envía Telegram**.
+9. Para detener el monitor, deshabilitar la tarea LAB-TRAFFIC-MONITOR y las colas con el prefijo LAB-TRAFFIC-. No tocar colas existentes de otros servicios.
+
+El tráfico que permanece dentro de un bridge y no atraviesa el router puede no verse en las colas. La medición no captura contenido de comunicaciones; registra cantidad y velocidad. Evaluar CPU y latencia antes de extenderla a muchos dispositivos.
+
+## 5. Reversión
 
 - Deshabilitar las sondas de ejemplo: `/tool netwatch disable [find where comment~"LAB-WATCH-"]`.
 - Deshabilitar las reglas de clasificación: `/ip firewall mangle disable [find where comment~"LAB-BALANCE-"]`.
