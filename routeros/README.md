@@ -12,6 +12,21 @@ Colección de ejemplos genéricos para MikroTik con tres enlaces WAN y una LAN. 
 | [monitoreo-consumo.rsc](monitoreo-consumo.rsc) | Crea colas por cliente DHCP, toma muestras cada minuto y registra alertas por velocidad sostenida. |
 | [historial-dhcp.rsc](historial-dhcp.rsc) | Añade un registro DHCP rotativo de 1500 eventos en RAM. Sirve para revisar asignaciones y liberaciones sin escribir continuamente en la memoria flash. |
 
+### Parámetros de referencia
+
+| Parámetro | Valor de ejemplo | Ajustable |
+|---|---|---|
+| Monitoreo de WAN | 20 segundos, timeout de 3 s | Sí |
+| Reparto de conexiones | 3 grupos iguales de ejemplo | Sí, por capacidad real |
+| DHCP - historial en RAM | 1500 eventos rotativos | Sí |
+| Medición individual | Cada 60 segundos | Sí, recalcular umbrales |
+| Alerta por velocidad combinada | Más de 100 Mbps en cada una de 5 muestras | Sí |
+| Equivalencia en bytes/minuto | 750.000.000 bytes/minuto | Sí |
+| Notificación | Log; Telegram opcional | Sí |
+| Techo de cola de ejemplo | 1 Gbps por dirección | Sí, según puerto y capacidad |
+
+La alerta no es una cuota de volumen ni bloquea conexiones. El script cuenta los intervalos y alerta una vez por episodio; no corresponde a una tarea de espionaje de navegación.
+
 ## Requisitos y precauciones
 
 - RouterOS 6.x; RouterOS 7 tiene diferencias en tablas y marcas de enrutamiento. Revisar antes de migrar.
@@ -60,7 +75,7 @@ WinBox:
 
 Para el historial, importar `historial-dhcp.rsc`. Revisar `/log print where topics~"dhcp"`. Las concesiones bound no equivalen a presencia actual; las ausencias de la tabla bridge tampoco prueban desconexión. No recopilar contenidos de comunicaciones.
 
-Para verificar consumo por cliente hacen falta contadores por dirección IP o un sistema de telemetría agregado; el DHCP por sí solo no mide tráfico. Evitar publicar IP, MAC y datos personales en GitHub.
+El DHCP por sí solo no mide tráfico. El monitor de consumo de la siguiente sección agrega contadores por dirección IP. Evitar publicar IP, MAC y datos personales en GitHub.
 
 ## 4. Medición de consumo y alerta de velocidad
 
@@ -71,7 +86,7 @@ Para verificar consumo por cliente hacen falta contadores por dirección IP o un
 5. Ejecutar una sola vez `/system script run LAB-TRAFFIC-ALERT` para inicializar la medición. Habilitar la tarea con `/system scheduler enable [find where name="LAB-TRAFFIC-MONITOR"]`. Confirmar aumento de Run Count y ausencia de errores de script.
 6. El monitor calcula subida + bajada a partir de la variación de contadores de bytes. Un minuto supera 100 Mbps si transfiere más de 750.000.000 bytes. Cinco muestras consecutivas generan una alerta en Log. El contador de muestras vuelve a cero al bajar el tráfico; no repite alertas continuamente durante el mismo episodio.
 7. Las colas se incorporan para concesiones DHCP activas y se deshabilitan cuando dejan de estar activas. Una IP reasignada, una MAC aleatoria o intervalos de ejecución irregulares pueden afectar la atribución. Los contadores se reinician al reiniciar o modificarse ciertas colas; para históricos duraderos utilizar un colector externo.
-8. Si se desea Telegram, crear un bot con BotFather y un chat autorizado, configurar el envío HTTPS local y probar certificados antes de habilitarlo. La función opcional puede leer la variable global LABAlertText; no incluir tokens, ID de chat, direcciones ni datos reales de clientes en el repositorio. El ejemplo por sí solo registra alertas localmente: **no envía Telegram**.
+8. Si se desea Telegram, seguir la [guía de creación del bot y pruebas HTTPS](TELEGRAM.md), con un chat autorizado. La función opcional puede leer la variable global LABAlertText; no incluir tokens, ID de chat, direcciones ni datos reales de clientes en el repositorio. El ejemplo por sí solo registra alertas localmente: **no envía Telegram**.
 9. Para detener el monitor, deshabilitar la tarea LAB-TRAFFIC-MONITOR y las colas con el prefijo LAB-TRAFFIC-. No tocar colas existentes de otros servicios.
 
 El tráfico que permanece dentro de un bridge y no atraviesa el router puede no verse en las colas. La medición no captura contenido de comunicaciones; registra cantidad y velocidad. Evaluar CPU y latencia antes de extenderla a muchos dispositivos.
