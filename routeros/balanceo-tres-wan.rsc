@@ -7,7 +7,7 @@
 # Las reglas se crean DESHABILITADAS hasta revisar las rutas y el resultado.
 {
     :local lan "LAN-EXAMPLE"
-    :local subnet "192.0.2.0/24"
+    :local subnet "10.0.50.0/24"
     :local gwA "198.51.100.1%WAN-A"
     :local gwB "203.0.113.1%WAN-B"
     :local gwC "192.0.2.1%WAN-C"
